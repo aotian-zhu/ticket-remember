@@ -37,6 +37,8 @@ dependencies:
   sensors_plus: ^7.1.0
   vibration: ^3.1.8
   audioplayers: ^6.6.0
+  image_picker: ^1.2.1
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
