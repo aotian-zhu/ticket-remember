@@ -4,320 +4,89 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ticket_app/app/museum_shell.dart';
+import 'package:ticket_app/app/museum_tab.dart';
+import 'package:ticket_app/ticketing/recognition/local_ticket_recognizer.dart';
+import 'package:ticket_app/ticketing/ticket_domain.dart';
+import 'package:ticket_app/ticketing/widgets/electronic_ticket_card.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const YesterdayTicketApp());
 }
 
-enum AppLanguage { zh, en }
-
-extension AppLanguageX on AppLanguage {
-  String get tag => this == AppLanguage.zh ? '中文' : 'EN';
-
-  String get nextTag => this == AppLanguage.zh ? 'EN' : '中文';
-}
-
-enum TicketType { concert, train, flight, movie, scenic }
-
-extension TicketTypeX on TicketType {
-  String get storageKey => name;
-
-  String label(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '演唱会票' : 'Concert';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '火车票' : 'Train';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '飞机票' : 'Flight';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '电影票' : 'Movie';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '景区票' : 'Scenic';
-    }
-  }
-
-  String get shortLabel {
-    switch (this) {
-      case TicketType.concert:
-        return 'LIVE';
-      case TicketType.train:
-        return 'TRAIN';
-      case TicketType.flight:
-        return 'FLIGHT';
-      case TicketType.movie:
-        return 'MOVIE';
-      case TicketType.scenic:
-        return 'SCENIC';
-    }
-  }
-
-  IconData get icon {
-    switch (this) {
-      case TicketType.concert:
-        return Icons.graphic_eq_rounded;
-      case TicketType.train:
-        return Icons.train_rounded;
-      case TicketType.flight:
-        return Icons.flight_takeoff_rounded;
-      case TicketType.movie:
-        return Icons.movie_creation_outlined;
-      case TicketType.scenic:
-        return Icons.landscape_outlined;
-    }
-  }
-
-  List<Color> get colors {
-    switch (this) {
-      case TicketType.concert:
-        return const <Color>[
-          Color(0xFF7C3AED),
-          Color(0xFFEC4899),
-          Color(0xFF22D3EE),
-        ];
-      case TicketType.train:
-        return const <Color>[
-          Color(0xFF0F766E),
-          Color(0xFF22C55E),
-          Color(0xFF38BDF8),
-        ];
-      case TicketType.flight:
-        return const <Color>[
-          Color(0xFF2563EB),
-          Color(0xFF06B6D4),
-          Color(0xFFC084FC),
-        ];
-      case TicketType.movie:
-        return const <Color>[
-          Color(0xFFB91C1C),
-          Color(0xFFF59E0B),
-          Color(0xFF111827),
-        ];
-      case TicketType.scenic:
-        return const <Color>[
-          Color(0xFF166534),
-          Color(0xFF65A30D),
-          Color(0xFFF59E0B),
-        ];
-    }
-  }
-
-  String titleHint(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '例如：陈楚生 荒芜之境巡演' : 'Example: Concert Night';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '例如：北京南 -> 济南西' : 'Example: Beijing to Jinan';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '例如：上海 -> 成都航程' : 'Example: Shanghai to Chengdu';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '例如：首映之夜' : 'Example: Premiere Night';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '例如：黄山日出票' : 'Example: Sunset Mountain Pass';
-    }
-  }
-
-  String venueLabel(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '场馆' : 'Venue';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '车站' : 'Station';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '机场' : 'Airport';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '影院' : 'Cinema';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '景区' : 'Spot';
-    }
-  }
-
-  String venueHint(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '例如：济南奥体中心' : 'Example: Olympic Center';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '例如：北京南站' : 'Example: Beijing South';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '例如：浦东国际机场' : 'Example: Pudong Airport';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '例如：万达影城 IMAX 厅' : 'Example: Wanda IMAX';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '例如：黄山风景区' : 'Example: Yellow Mountain';
-    }
-  }
-
-  String extraLabel(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '艺人 / 场次' : 'Artist / Session';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '车次' : 'Train No.';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '航班号' : 'Flight No.';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '影片 / 影厅' : 'Film / Hall';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '票种 / 分区' : 'Pass Type';
-    }
-  }
-
-  String extraHint(AppLanguage language) {
-    switch (this) {
-      case TicketType.concert:
-        return language == AppLanguage.zh ? '例如：陈楚生 / 济南场' : 'Example: Artist / Jinan Night';
-      case TicketType.train:
-        return language == AppLanguage.zh ? '例如：G123' : 'Example: G123';
-      case TicketType.flight:
-        return language == AppLanguage.zh ? '例如：MU2457' : 'Example: MU2457';
-      case TicketType.movie:
-        return language == AppLanguage.zh ? '例如：沙丘2 / 7号厅' : 'Example: Dune 2 / Hall 7';
-      case TicketType.scenic:
-        return language == AppLanguage.zh ? '例如：成人票 / 索道联票' : 'Example: Adult / Ropeway Pass';
-    }
-  }
-
-  String routeFromLabel(AppLanguage language) {
-    if (this == TicketType.train) {
-      return language == AppLanguage.zh ? '出发站' : 'From Station';
-    }
-    return language == AppLanguage.zh ? '出发地' : 'From';
-  }
-
-  String routeToLabel(AppLanguage language) {
-    if (this == TicketType.train) {
-      return language == AppLanguage.zh ? '到达站' : 'To Station';
-    }
-    return language == AppLanguage.zh ? '目的地' : 'To';
-  }
-
-  bool get supportsRoute => this == TicketType.train || this == TicketType.flight;
-}
-
-TicketType ticketTypeFromKey(String? key) {
-  return TicketType.values.firstWhere(
-    (TicketType item) => item.storageKey == key,
-    orElse: () => TicketType.concert,
-  );
-}
-
-class TicketMemory {
-  const TicketMemory({
-    required this.id,
-    required this.type,
-    required this.title,
-    required this.venue,
-    required this.date,
-    required this.note,
-    required this.imageBase64,
+class LocalUserProfile {
+  const LocalUserProfile({
+    required this.email,
+    required this.nickname,
     required this.createdAt,
-    this.extraInfo = '',
-    this.routeFrom = '',
-    this.routeTo = '',
-    this.seatInfo = '',
-    this.serialNumber = '',
-    this.valueAmount = '',
-    this.valueCurrency = 'CNY',
   });
 
-  final String id;
-  final TicketType type;
-  final String title;
-  final String venue;
-  final String date;
-  final String note;
-  final String imageBase64;
+  final String email;
+  final String nickname;
   final String createdAt;
-  final String extraInfo;
-  final String routeFrom;
-  final String routeTo;
-  final String seatInfo;
-  final String serialNumber;
-  final String valueAmount;
-  final String valueCurrency;
 
-  bool get hasValue => valueAmount.trim().isNotEmpty;
+  String get displayName => nickname.trim().isEmpty ? email : nickname;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
-      'id': id,
-      'type': type.storageKey,
-      'title': title,
-      'venue': venue,
-      'date': date,
-      'note': note,
-      'imageBase64': imageBase64,
+      'email': email,
+      'nickname': nickname,
       'createdAt': createdAt,
-      'extraInfo': extraInfo,
-      'routeFrom': routeFrom,
-      'routeTo': routeTo,
-      'seatInfo': seatInfo,
-      'serialNumber': serialNumber,
-      'valueAmount': valueAmount,
-      'valueCurrency': valueCurrency,
     };
   }
 
-  factory TicketMemory.fromJson(Map<String, dynamic> json) {
-    return TicketMemory(
-      id: json['id'] as String? ?? '',
-      type: ticketTypeFromKey(json['type'] as String?),
-      title: json['title'] as String? ?? '',
-      venue: json['venue'] as String? ?? '',
-      date: json['date'] as String? ?? '',
-      note: json['note'] as String? ?? '',
-      imageBase64: json['imageBase64'] as String? ?? '',
+  factory LocalUserProfile.fromJson(Map<String, dynamic> json) {
+    return LocalUserProfile(
+      email: json['email'] as String? ?? '',
+      nickname: json['nickname'] as String? ?? '',
       createdAt: json['createdAt'] as String? ?? '',
-      extraInfo: json['extraInfo'] as String? ?? '',
-      routeFrom: json['routeFrom'] as String? ?? '',
-      routeTo: json['routeTo'] as String? ?? '',
-      seatInfo: json['seatInfo'] as String? ?? '',
-      serialNumber: json['serialNumber'] as String? ?? '',
-      valueAmount: json['valueAmount'] as String? ?? '',
-      valueCurrency: json['valueCurrency'] as String? ?? 'CNY',
     );
   }
 }
 
-class TicketMemoryStore {
-  static const String _storageKey = 'ticket_memories';
+class TicketAppLocalStore {
+  static const String _languageKey = 'app_language';
+  static const String _profileKey = 'local_user_profile';
 
-  static Future<List<TicketMemory>> load() async {
+  static Future<AppLanguage> loadLanguage() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String> rawItems = prefs.getStringList(_storageKey) ?? <String>[];
-    final List<TicketMemory> memories = <TicketMemory>[];
-    bool hasInvalidItems = false;
-
-    for (final String item in rawItems) {
-      try {
-        final Object? decoded = jsonDecode(item);
-        if (decoded is Map<String, dynamic>) {
-          memories.add(TicketMemory.fromJson(decoded));
-        } else {
-          hasInvalidItems = true;
-        }
-      } catch (_) {
-        hasInvalidItems = true;
-      }
-    }
-
-    memories.sort(
-      (TicketMemory a, TicketMemory b) => b.createdAt.compareTo(a.createdAt),
-    );
-
-    if (hasInvalidItems) {
-      await save(memories);
-    }
-
-    return memories;
+    final String? saved = prefs.getString(_languageKey);
+    return saved == 'en' ? AppLanguage.en : AppLanguage.zh;
   }
 
-  static Future<void> save(List<TicketMemory> memories) async {
+  static Future<void> saveLanguage(AppLanguage language) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String> rawItems = memories
-        .map((TicketMemory item) => jsonEncode(item.toJson()))
-        .toList();
-    await prefs.setStringList(_storageKey, rawItems);
+    final String raw = language == AppLanguage.en ? 'en' : 'zh';
+    await prefs.setString(_languageKey, raw);
+  }
+
+  static Future<LocalUserProfile?> loadProfile() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? raw = prefs.getString(_profileKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return LocalUserProfile.fromJson(decoded);
+      }
+    } catch (_) {
+      await prefs.remove(_profileKey);
+    }
+    return null;
+  }
+
+  static Future<void> saveProfile(LocalUserProfile profile) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  static Future<void> clearProfile() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_profileKey);
   }
 }
 
@@ -326,41 +95,48 @@ class AppText {
       language == AppLanguage.zh ? '昨日门票' : 'Yesterday Ticket';
 
   static String addTicket(AppLanguage language) =>
-      language == AppLanguage.zh ? '录入票据' : 'Add Ticket';
+      language == AppLanguage.zh ? '归档票据' : 'Archive Ticket';
 
   static String headerBadge(AppLanguage language) =>
-      language == AppLanguage.zh ? '多票种电子票系统' : 'MULTI TICKET MEMORY SYSTEM';
+      language == AppLanguage.zh ? '私人票据博物馆' : 'PRIVATE TICKET MUSEUM';
 
   static String homeTitle(AppLanguage language) => language == AppLanguage.zh
       ? '把每一张纸票\n变成可收藏的电子记忆'
       : 'Turn every paper ticket\ninto a digital collectible memory';
 
   static String homeSubtitle(AppLanguage language) => language == AppLanguage.zh
-      ? '这一版开始摆脱普通存图工具。不同票据会生成不同风格的电子票卡，并支持可选价值记录，为后续登录、同步与 OCR 做准备。'
-      : 'This build starts moving away from plain storage. Each ticket now gets a type-based electronic card, plus optional value tracking for future sync and OCR.';
+      ? '每一张票据都会归入你的个人馆藏，在这里被好好收藏，也被随时回看。'
+      : 'Every ticket belongs in your personal vault, where it can be kept beautifully and revisited anytime.';
 
   static String allFilter(AppLanguage language) =>
       language == AppLanguage.zh ? '全部' : 'All';
 
   static String vaultTitle(AppLanguage language) =>
-      language == AppLanguage.zh ? '电子票据藏馆' : 'Electronic Ticket Vault';
+      language == AppLanguage.zh ? '今日回看' : 'Today\'s Recall';
 
   static String vaultSubtitle(AppLanguage language) => language == AppLanguage.zh
-      ? '多票种皮肤与可选价值记录已经接入。'
-      : 'Type-based skins and optional value recording are ready.';
+      ? '让最近归档的一张票，先替你打开今天的馆藏。'
+      : 'Let the most recently archived ticket open today\'s vault for you.';
+
+  static String vaultSectionTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '馆藏漫游' : 'Vault Browse';
+
+  static String vaultSectionSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '从不同票种与不同瞬间之间，慢慢翻看你的收藏。'
+      : 'Move slowly between ticket types and moments as you browse your collection.';
 
   static String totalTickets(AppLanguage language) =>
-      language == AppLanguage.zh ? '总票据数' : 'Total tickets';
+      language == AppLanguage.zh ? '馆藏数量' : 'In Vault';
 
   static String withValue(AppLanguage language) =>
-      language == AppLanguage.zh ? '含估值票据' : 'With value';
+      language == AppLanguage.zh ? '已记价值' : 'Valued';
 
   static String emptyTitle(AppLanguage language) =>
-      language == AppLanguage.zh ? '还没有第一张电子票藏品' : 'No collectible ticket yet';
+      language == AppLanguage.zh ? '你的馆藏还在等待第一张票' : 'Your vault is waiting for its first ticket';
 
   static String emptySubtitle(AppLanguage language) => language == AppLanguage.zh
-      ? '点击右下角“录入票据”，把纸票转成按类型展示的数字票卡。'
-      : 'Tap Add Ticket and turn a paper ticket into a type-based digital memory card.';
+      ? '当一张票被归档，它就不再只是纸张，而会成为你馆藏里的第一件纪念物。'
+      : 'Once a ticket is archived, it stops being just paper and becomes the first keepsake in your vault.';
 
   static String estimatedValue(AppLanguage language) =>
       language == AppLanguage.zh ? '票据价值' : 'Estimated value';
@@ -393,12 +169,44 @@ class AppText {
       language == AppLanguage.zh ? '归档时间' : 'Archived At';
 
   static String sheetTitle(AppLanguage language) => language == AppLanguage.zh
-      ? '创建多票种电子票'
-      : 'Create Multi-Ticket Electronic Card';
+      ? '归档一张新的票'
+      : 'Archive a New Ticket';
 
   static String sheetSubtitle(AppLanguage language) => language == AppLanguage.zh
-      ? '这一版重点支持多票种录入和可选价值记录。登录、同步和 OCR 会在下一阶段接入。'
-      : 'This build focuses on multiple ticket types and optional value tracking. Auth, sync and OCR will connect in the next stage.';
+      ? '选择票据类型，补全这一刻的地点、时间与细节，生成属于你的电子票卡。'
+      : 'Choose the ticket type, fill in the moment, place, time and details, then create your own electronic ticket card.';
+
+  static String materialTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '材质' : 'Material';
+
+  static String materialSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '保留原票样式，再为它覆上一层你喜欢的质感。'
+      : 'Keep the original ticket look, then layer it with the finish you love.';
+
+  static String originalTicketTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '原票图片' : 'Original Ticket';
+
+  static String memoryFragmentTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '记忆碎片' : 'Memory Fragment';
+
+  static String memoryFragmentHint(AppLanguage language) => language == AppLanguage.zh
+      ? '可选放入一张照片，详情页会像翻开一段回忆。'
+      : 'Optionally add one photo so the detail page feels like opening a memory.';
+
+  static String addMemoryFragment(AppLanguage language) =>
+      language == AppLanguage.zh ? '加入记忆碎片' : 'Add Memory Fragment';
+
+  static String replaceMemoryFragment(AppLanguage language) =>
+      language == AppLanguage.zh ? '更换记忆碎片' : 'Replace Fragment';
+
+  static String detailMaterial(AppLanguage language) =>
+      language == AppLanguage.zh ? '票据材质' : 'Ticket Material';
+
+  static String detailOriginalTicket(AppLanguage language) =>
+      language == AppLanguage.zh ? '原票保真' : 'Original Ticket';
+
+  static String detailMemoryFragment(AppLanguage language) =>
+      language == AppLanguage.zh ? '记忆碎片' : 'Memory Fragment';
 
   static String pickImageTitle(AppLanguage language) =>
       language == AppLanguage.zh ? '选择票据图片' : 'Pick ticket image';
@@ -406,6 +214,36 @@ class AppText {
   static String pickImageHint(AppLanguage language) => language == AppLanguage.zh
       ? '上传一张原始票据照片，系统会生成对应的电子票卡。'
       : 'Upload one raw ticket photo to generate a digital card.';
+
+  static String autoRecognitionTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '自动识别' : 'Auto Recognition';
+
+  static String autoRecognitionHint(AppLanguage language) => language == AppLanguage.zh
+      ? '选图后会先在本地尝试识别票据文字，再用硬规则回填字段。'
+      : 'After picking an image, the app first reads text on-device, then fills fields with hard-coded rules.';
+
+  static String recognitionRunning(AppLanguage language) => language == AppLanguage.zh
+      ? '正在本地识别票据文字...'
+      : 'Recognizing ticket text on-device...';
+
+  static String recognitionReady(AppLanguage language) => language == AppLanguage.zh
+      ? '已自动回填可识别字段，你可以继续微调。'
+      : 'Recognized fields have been filled for you. You can refine them.';
+
+  static String recognitionWeakResult(AppLanguage language) => language == AppLanguage.zh
+      ? '识别到少量信息，剩下的内容可以继续手动补充。'
+      : 'A small portion was recognized. You can finish the rest manually.';
+
+  static String recognitionUnsupported(AppLanguage language) => language == AppLanguage.zh
+      ? '当前平台暂不支持这套本地 OCR，建议在 Android 或 iOS 调试。'
+      : 'This local OCR flow is not supported on the current platform. Please test it on Android or iOS.';
+
+  static String recognitionFailed(AppLanguage language) => language == AppLanguage.zh
+      ? '这张票暂时没能识别出足够信息，仍然可以手动补充。'
+      : 'This ticket did not yield enough information yet. You can still fill it manually.';
+
+  static String recognitionPreviewTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '识别文本片段' : 'Recognized Text';
 
   static String titleLabel(AppLanguage language) =>
       language == AppLanguage.zh ? '标题' : 'Title';
@@ -466,6 +304,97 @@ class AppText {
 
   static String pickDateError(AppLanguage language) =>
       language == AppLanguage.zh ? '请选择日期。' : 'Please pick one date.';
+
+  static String authLoading(AppLanguage language) =>
+      language == AppLanguage.zh ? '正在恢复你的馆藏...' : 'Restoring your vault...';
+
+  static String authBadge(AppLanguage language) =>
+      language == AppLanguage.zh ? '昨日门票' : 'YESTERDAY TICKET';
+
+  static String authTitle(AppLanguage language) => language == AppLanguage.zh
+      ? '先登录，再进入你的票据馆'
+      : 'Sign in first, then enter your ticket vault';
+
+  static String authSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '先留下你的名字与邮箱，再进入专属票据馆，开始整理那些值得留住的瞬间。'
+      : 'Leave your name and email first, then enter your personal ticket vault and begin keeping the moments worth holding onto.';
+
+  static String emailLabel(AppLanguage language) =>
+      language == AppLanguage.zh ? '邮箱' : 'Email';
+
+  static String emailHint(AppLanguage language) =>
+      language == AppLanguage.zh ? '例如：you@example.com' : 'Example: you@example.com';
+
+  static String nicknameLabel(AppLanguage language) =>
+      language == AppLanguage.zh ? '昵称' : 'Nickname';
+
+  static String nicknameHint(AppLanguage language) => language == AppLanguage.zh
+      ? '例如：纸票收藏家'
+      : 'Example: Ticket Collector';
+
+  static String authSubmit(AppLanguage language) => language == AppLanguage.zh
+      ? '进入我的票据馆'
+      : 'Enter My Vault';
+
+  static String authEmailError(AppLanguage language) => language == AppLanguage.zh
+      ? '请输入有效邮箱。'
+      : 'Please enter a valid email.';
+
+  static String authNicknameError(AppLanguage language) =>
+      language == AppLanguage.zh ? '请填写昵称。' : 'Please fill the nickname.';
+
+  static String localAccountTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '当前账号' : 'Current Account';
+
+  static String localAccountSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '你的馆藏会一直为你保留，随时回来，都可以继续整理与回看。'
+      : 'Your vault stays here for you, ready whenever you want to return, organize, and revisit.';
+
+  static String signOut(AppLanguage language) =>
+      language == AppLanguage.zh ? '退出登录' : 'Sign Out';
+
+  static String localModeTag(AppLanguage language) =>
+      language == AppLanguage.zh ? '已保存' : 'SAVED';
+
+  static String featuredArchive(AppLanguage language) =>
+      language == AppLanguage.zh ? '最近归档' : 'Recent Archive';
+
+  static String welcomeToVault(AppLanguage language) =>
+      language == AppLanguage.zh ? '欢迎入馆' : 'Welcome Inside';
+
+  static String curatedMoment(AppLanguage language) =>
+      language == AppLanguage.zh ? '这一刻值得被留住。' : 'This moment deserves to be kept.';
+
+  static String recentUpdates(AppLanguage language) =>
+      language == AppLanguage.zh ? '最近更新' : 'Recent Updates';
+
+  static String recentUpdatesSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '先从最近留下的几张票开始回看。'
+      : 'Begin with the tickets you saved most recently.';
+
+  static String vaultPageTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '馆藏翻看' : 'Vault Browse';
+
+  static String vaultPageSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '像翻一本属于你的票据簿一样，一页页往下看。'
+      : 'Browse your collection as if turning through a book of tickets.';
+
+  static String profileTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '我的票据馆' : 'My Vault';
+
+  static String profileSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '这里保留你的馆藏状态，也会成为之后偏好与同步的入口。'
+      : 'This keeps your vault state today and will later become the entry for preferences and sync.';
+
+  static String archivePageTitle(AppLanguage language) =>
+      language == AppLanguage.zh ? '归档一张新的票' : 'Archive a New Ticket';
+
+  static String archivePageSubtitle(AppLanguage language) => language == AppLanguage.zh
+      ? '先把一张真实票据放进来，后面我们再慢慢把它打磨成更完整的馆藏作品。'
+      : 'Start by bringing in one real ticket, then we can gradually turn it into a more complete collectible piece.';
+
+  static String startArchive(AppLanguage language) =>
+      language == AppLanguage.zh ? '开始归档' : 'Start Archiving';
 }
 
 class YesterdayTicketApp extends StatefulWidget {
@@ -476,17 +405,123 @@ class YesterdayTicketApp extends StatefulWidget {
 }
 
 class _YesterdayTicketAppState extends State<YesterdayTicketApp> {
-  AppLanguage _language = AppLanguage.en;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  AppLanguage _language = AppLanguage.zh;
+  LocalUserProfile? _profile;
+  bool _isBootstrapping = true;
+  List<TicketMemory> _memories = <TicketMemory>[];
+  bool _isMemoriesLoading = true;
+  String? _memoriesLoadError;
+  MuseumTab _activeTab = MuseumTab.home;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLocalState();
+  }
+
+  Future<void> _restoreLocalState() async {
+    final AppLanguage language = await TicketAppLocalStore.loadLanguage();
+    final LocalUserProfile? profile = await TicketAppLocalStore.loadProfile();
+    List<TicketMemory> memories = <TicketMemory>[];
+    String? loadError;
+
+    if (profile != null) {
+      try {
+        memories = await TicketMemoryStore.load();
+      } catch (_) {
+        loadError = language == AppLanguage.zh
+            ? '馆藏加载失败，已切换为空状态。'
+            : 'Vault failed to load. Showing empty state.';
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _language = language;
+      _profile = profile;
+      _memories = memories;
+      _isMemoriesLoading = false;
+      _memoriesLoadError = loadError;
+      _isBootstrapping = false;
+    });
+  }
 
   void _toggleLanguage() {
     setState(() {
       _language = _language == AppLanguage.en ? AppLanguage.zh : AppLanguage.en;
+    });
+    TicketAppLocalStore.saveLanguage(_language);
+  }
+
+  Future<void> _handleSignIn(LocalUserProfile profile) async {
+    await TicketAppLocalStore.saveProfile(profile);
+    if (!mounted) return;
+    setState(() {
+      _profile = profile;
+      _memories = <TicketMemory>[];
+      _isMemoriesLoading = false;
+      _memoriesLoadError = null;
+      _activeTab = MuseumTab.home;
+    });
+  }
+
+  Future<void> _handleSignOut() async {
+    await TicketAppLocalStore.clearProfile();
+    if (!mounted) return;
+    setState(() {
+      _profile = null;
+      _memories = <TicketMemory>[];
+      _isMemoriesLoading = false;
+      _memoriesLoadError = null;
+      _activeTab = MuseumTab.home;
+    });
+  }
+
+  Future<void> _openCreateSheet() async {
+    final BuildContext? modalContext = _navigatorKey.currentContext;
+    if (modalContext == null) return;
+
+    final TicketMemory? created = await showModalBottomSheet<TicketMemory>(
+      context: modalContext,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) =>
+          _CreateTicketSheet(language: _language),
+    );
+
+    if (created == null) return;
+
+    final List<TicketMemory> updated = <TicketMemory>[created, ..._memories];
+    await TicketMemoryStore.save(updated);
+    if (!mounted) return;
+    setState(() {
+      _memories = updated;
+      _activeTab = MuseumTab.home;
+    });
+  }
+
+  void _handleTabSelected(MuseumTab tab) {
+    if (tab == MuseumTab.archive) {
+      setState(() {
+        _activeTab = MuseumTab.archive;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _profile == null) return;
+        _openCreateSheet();
+      });
+      return;
+    }
+
+    setState(() {
+      _activeTab = tab;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: AppText.appTitle(_language),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -498,9 +533,906 @@ class _YesterdayTicketAppState extends State<YesterdayTicketApp> {
         ),
         useMaterial3: true,
       ),
-      home: TicketMemoryHomePage(
-        language: _language,
-        onToggleLanguage: _toggleLanguage,
+      home: _isBootstrapping
+          ? _AppLoadingPage(language: _language)
+          : _profile == null
+              ? LocalAuthPage(
+                  language: _language,
+                  onToggleLanguage: _toggleLanguage,
+                  onSignedIn: _handleSignIn,
+                )
+              : MuseumShell(
+                  activeTab: _activeTab,
+                  onTabSelected: _handleTabSelected,
+                  body: _buildSignedInBody(),
+                ),
+    );
+  }
+
+  Widget _buildSignedInBody() {
+    switch (_activeTab) {
+      case MuseumTab.home:
+        return MuseumHomePage(
+          language: _language,
+          profile: _profile!,
+          memories: _memories,
+          isLoading: _isMemoriesLoading,
+          loadError: _memoriesLoadError,
+          onToggleLanguage: _toggleLanguage,
+          onSignOut: _handleSignOut,
+        );
+      case MuseumTab.vault:
+        return MuseumVaultPage(
+          language: _language,
+          memories: _memories,
+          isLoading: _isMemoriesLoading,
+          onArchive: _openCreateSheet,
+        );
+      case MuseumTab.archive:
+        return MuseumArchivePage(
+          language: _language,
+          onArchive: _openCreateSheet,
+        );
+      case MuseumTab.profile:
+        return MuseumProfilePage(
+          language: _language,
+          profile: _profile!,
+          memories: _memories,
+          onSignOut: _handleSignOut,
+        );
+    }
+  }
+}
+
+class _AppLoadingPage extends StatelessWidget {
+  const _AppLoadingPage({required this.language});
+
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[
+              Color(0xFF09111F),
+              Color(0xFF121A2D),
+              Color(0xFF0D1526),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(AppText.authLoading(language)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LocalAuthPage extends StatefulWidget {
+  const LocalAuthPage({
+    super.key,
+    required this.language,
+    required this.onToggleLanguage,
+    required this.onSignedIn,
+  });
+
+  final AppLanguage language;
+  final VoidCallback onToggleLanguage;
+  final Future<void> Function(LocalUserProfile profile) onSignedIn;
+
+  @override
+  State<LocalAuthPage> createState() => _LocalAuthPageState();
+}
+
+class _LocalAuthPageState extends State<LocalAuthPage> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _nicknameController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _nicknameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final bool isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final LocalUserProfile profile = LocalUserProfile(
+      email: _emailController.text.trim(),
+      nickname: _nicknameController.text.trim(),
+      createdAt: DateTime.now().toIso8601String(),
+    );
+
+    await widget.onSignedIn(profile);
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+    });
+  }
+
+  bool _isValidEmail(String value) {
+    final RegExp regex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+    return regex.hasMatch(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[
+              Color(0xFF09111F),
+              Color(0xFF121A2D),
+              Color(0xFF0D1526),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Text(
+                            AppText.authBadge(widget.language),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              letterSpacing: 1.6,
+                              color: Color(0xFFD8B4FE),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        OutlinedButton.icon(
+                          onPressed: widget.onToggleLanguage,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.16),
+                            ),
+                            backgroundColor: Colors.white.withValues(alpha: 0.04),
+                          ),
+                          icon: const Icon(Icons.language, size: 18),
+                          label: Text(widget.language.nextTag),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      AppText.authTitle(widget.language),
+                      style: const TextStyle(
+                        fontSize: 30,
+                        height: 1.12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppText.authSubtitle(widget.language),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.7,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        gradient: const LinearGradient(
+                          colors: <Color>[
+                            Color(0xFF1C2541),
+                            Color(0xFF28143A),
+                            Color(0xFF10223F),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            _LabeledField(
+                              label: AppText.emailLabel(widget.language),
+                              child: TextFormField(
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration:
+                                    _inputDecoration(AppText.emailHint(widget.language)),
+                                validator: (String? value) {
+                                  final String text = value?.trim() ?? '';
+                                  if (!_isValidEmail(text)) {
+                                    return AppText.authEmailError(widget.language);
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            _LabeledField(
+                              label: AppText.nicknameLabel(widget.language),
+                              child: TextFormField(
+                                controller: _nicknameController,
+                                decoration: _inputDecoration(
+                                  AppText.nicknameHint(widget.language),
+                                ),
+                                validator: (String? value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return AppText.authNicknameError(widget.language);
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: _isSubmitting ? null : _submit,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE879F9),
+                                  foregroundColor: const Color(0xFF0B1020),
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                ),
+                                child: Text(
+                                  _isSubmitting
+                                      ? AppText.saving(widget.language)
+                                      : AppText.authSubmit(widget.language),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MuseumHomePage extends StatelessWidget {
+  const MuseumHomePage({
+    super.key,
+    required this.language,
+    required this.profile,
+    required this.memories,
+    required this.isLoading,
+    required this.loadError,
+    required this.onToggleLanguage,
+    required this.onSignOut,
+  });
+
+  final AppLanguage language;
+  final LocalUserProfile profile;
+  final List<TicketMemory> memories;
+  final bool isLoading;
+  final String? loadError;
+  final VoidCallback onToggleLanguage;
+  final Future<void> Function() onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final TicketMemory? featuredMemory =
+        memories.isEmpty ? null : memories.first;
+    final int valuableCount =
+        memories.where((TicketMemory item) => item.hasValue).length;
+    final List<TicketMemory> recentMemories =
+        memories.take(3).toList(growable: false);
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            Color(0xFF09111F),
+            Color(0xFF121A2D),
+            Color(0xFF0D1526),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: SafeArea(
+        child: isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : CustomScrollView(
+                slivers: <Widget>[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: Text(
+                                  AppText.headerBadge(language),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    letterSpacing: 1.8,
+                                    color: Color(0xFFD8B4FE),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              OutlinedButton.icon(
+                                onPressed: onToggleLanguage,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: BorderSide(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                  ),
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.04),
+                                ),
+                                icon: const Icon(Icons.language, size: 18),
+                                label: Text(language.nextTag),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            AppText.homeTitle(language),
+                            style: const TextStyle(
+                              fontSize: 29,
+                              height: 1.14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            AppText.homeSubtitle(language),
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.8,
+                              color: Colors.white.withValues(alpha: 0.72),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _HeroSummaryCard(
+                            language: language,
+                            profile: profile,
+                            featuredMemory: featuredMemory,
+                            totalCount: memories.length,
+                            valuableCount: valuableCount,
+                            onSignOut: onSignOut,
+                          ),
+                          if (loadError != null) ...<Widget>[
+                            const SizedBox(height: 14),
+                            _LoadWarning(message: loadError!),
+                          ],
+                          const SizedBox(height: 28),
+                          Text(
+                            AppText.recentUpdates(language),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            AppText.recentUpdatesSubtitle(language),
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.6,
+                              color: Colors.white.withValues(alpha: 0.68),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (recentMemories.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _EmptyState(language: language),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                      sliver: SliverList.separated(
+                        itemBuilder: (BuildContext context, int index) {
+                          final TicketMemory memory = recentMemories[index];
+                          return _TicketMemoryCard(
+                            language: language,
+                            memory: memory,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext context) =>
+                                      TicketMemoryDetailPage(
+                                    memory: memory,
+                                    language: language,
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
+                        itemCount: recentMemories.length,
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class MuseumVaultPage extends StatefulWidget {
+  const MuseumVaultPage({
+    super.key,
+    required this.language,
+    required this.memories,
+    required this.isLoading,
+    required this.onArchive,
+  });
+
+  final AppLanguage language;
+  final List<TicketMemory> memories;
+  final bool isLoading;
+  final Future<void> Function() onArchive;
+
+  @override
+  State<MuseumVaultPage> createState() => _MuseumVaultPageState();
+}
+
+class _MuseumVaultPageState extends State<MuseumVaultPage> {
+  TicketType? _activeFilter;
+
+  List<TicketMemory> get _filteredMemories {
+    if (_activeFilter == null) return widget.memories;
+    return widget.memories
+        .where((TicketMemory item) => item.type == _activeFilter)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            Color(0xFF09111F),
+            Color(0xFF121A2D),
+            Color(0xFF0D1526),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: SafeArea(
+        child: widget.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          AppText.vaultPageTitle(widget.language),
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          AppText.vaultPageSubtitle(widget.language),
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.7,
+                            color: Colors.white.withValues(alpha: 0.70),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 42,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: <Widget>[
+                              _FilterChipButton(
+                                label: AppText.allFilter(widget.language),
+                                isActive: _activeFilter == null,
+                                onTap: () {
+                                  setState(() {
+                                    _activeFilter = null;
+                                  });
+                                },
+                              ),
+                              for (final TicketType type in TicketType.values)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 10),
+                                  child: _FilterChipButton(
+                                    label: type.label(widget.language),
+                                    isActive: _activeFilter == type,
+                                    onTap: () {
+                                      setState(() {
+                                        _activeFilter = type;
+                                      });
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_filteredMemories.isEmpty)
+                    Expanded(child: _EmptyState(language: widget.language))
+                  else
+                    Expanded(
+                      child: PageView.builder(
+                        controller: PageController(viewportFraction: 0.88),
+                        itemCount: _filteredMemories.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final TicketMemory memory = _filteredMemories[index];
+                          return Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              index == 0 ? 20 : 8,
+                              8,
+                              index == _filteredMemories.length - 1 ? 20 : 8,
+                              110,
+                            ),
+                            child: GestureDetector(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (BuildContext context) =>
+                                        TicketMemoryDetailPage(
+                                      memory: memory,
+                                      language: widget.language,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(32),
+                                  color: const Color(0xFF101827),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: ElectronicTicketCard(
+                                        memory: memory,
+                                        language: widget.language,
+                                        height: double.infinity,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      memory.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _featuredMemoryCaption(memory),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.white.withValues(alpha: 0.68),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class MuseumArchivePage extends StatelessWidget {
+  const MuseumArchivePage({
+    super.key,
+    required this.language,
+    required this.onArchive,
+  });
+
+  final AppLanguage language;
+  final Future<void> Function() onArchive;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            Color(0xFF09111F),
+            Color(0xFF121A2D),
+            Color(0xFF0D1526),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  gradient: const LinearGradient(
+                    colors: <Color>[
+                      Color(0xFF181E34),
+                      Color(0xFF24152F),
+                      Color(0xFF0E2037),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      AppText.archivePageTitle(language),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppText.archivePageSubtitle(language),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.7,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: onArchive,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE879F9),
+                          foregroundColor: const Color(0xFF0B1020),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                        ),
+                        child: Text(AppText.startArchive(language)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MuseumProfilePage extends StatelessWidget {
+  const MuseumProfilePage({
+    super.key,
+    required this.language,
+    required this.profile,
+    required this.memories,
+    required this.onSignOut,
+  });
+
+  final AppLanguage language;
+  final LocalUserProfile profile;
+  final List<TicketMemory> memories;
+  final Future<void> Function() onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final int valuableCount =
+        memories.where((TicketMemory item) => item.hasValue).length;
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            Color(0xFF09111F),
+            Color(0xFF121A2D),
+            Color(0xFF0D1526),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+          children: <Widget>[
+            Text(
+              AppText.profileTitle(language),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              AppText.profileSubtitle(language),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.7,
+                color: Colors.white.withValues(alpha: 0.70),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                gradient: const LinearGradient(
+                  colors: <Color>[
+                    Color(0xFF181E34),
+                    Color(0xFF24152F),
+                    Color(0xFF0E2037),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _LocalAccountBanner(
+                    language: language,
+                    profile: profile,
+                    onSignOut: onSignOut,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: AppText.totalTickets(language),
+                          value: '${memories.length}',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: AppText.withValue(language),
+                          value: '$valuableCount',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadWarning extends StatelessWidget {
+  const _LoadWarning({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.24),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: Color(0xFFF59E0B),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(height: 1.5),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -511,10 +1443,14 @@ class TicketMemoryHomePage extends StatefulWidget {
     super.key,
     required this.language,
     required this.onToggleLanguage,
+    required this.profile,
+    required this.onSignOut,
   });
 
   final AppLanguage language;
   final VoidCallback onToggleLanguage;
+  final LocalUserProfile profile;
+  final Future<void> Function() onSignOut;
 
   @override
   State<TicketMemoryHomePage> createState() => _TicketMemoryHomePageState();
@@ -525,6 +1461,12 @@ class _TicketMemoryHomePageState extends State<TicketMemoryHomePage> {
   bool _isLoading = true;
   TicketType? _activeFilter;
   String? _loadError;
+
+  TicketMemory? get _featuredMemory =>
+      _memories.isEmpty ? null : _memories.first;
+
+  int get _valuableCount =>
+      _memories.where((TicketMemory item) => item.hasValue).length;
 
   List<TicketMemory> get _filteredMemories {
     if (_activeFilter == null) return _memories;
@@ -666,17 +1608,18 @@ class _TicketMemoryHomePageState extends State<TicketMemoryHomePage> {
                               AppText.homeSubtitle(widget.language),
                               style: TextStyle(
                                 fontSize: 14,
-                                height: 1.6,
+                                height: 1.8,
                                 color: Colors.white.withValues(alpha: 0.72),
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 24),
                             _HeroSummaryCard(
                               language: widget.language,
+                              profile: widget.profile,
+                              featuredMemory: _featuredMemory,
                               totalCount: _memories.length,
-                              valuableCount: _memories
-                                  .where((TicketMemory item) => item.hasValue)
-                                  .length,
+                              valuableCount: _valuableCount,
+                              onSignOut: widget.onSignOut,
                             ),
                             if (_loadError != null) ...<Widget>[
                               const SizedBox(height: 14),
@@ -708,7 +1651,9 @@ class _TicketMemoryHomePageState extends State<TicketMemoryHomePage> {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 28),
+                            _CollectionSectionHeader(language: widget.language),
+                            const SizedBox(height: 16),
                             SizedBox(
                               height: 42,
                               child: ListView(
@@ -782,28 +1727,135 @@ class _TicketMemoryHomePageState extends State<TicketMemoryHomePage> {
   }
 }
 
-class _HeroSummaryCard extends StatelessWidget {
-  const _HeroSummaryCard({
+class _LocalAccountBanner extends StatelessWidget {
+  const _LocalAccountBanner({
     required this.language,
-    required this.totalCount,
-    required this.valuableCount,
+    required this.profile,
+    required this.onSignOut,
   });
 
   final AppLanguage language;
+  final LocalUserProfile profile;
+  final Future<void> Function() onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              colors: <Color>[
+                Color(0xFF67E8F9),
+                Color(0xFFF0ABFC),
+              ],
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            profile.displayName.characters.first.toUpperCase(),
+            style: const TextStyle(
+              color: Color(0xFF0B1020),
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      profile.displayName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                    child: Text(
+                      AppText.localModeTag(language),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppText.localAccountSubtitle(language),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.66),
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        TextButton(
+          onPressed: onSignOut,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white.withValues(alpha: 0.82),
+          ),
+          child: Text(AppText.signOut(language)),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroSummaryCard extends StatelessWidget {
+  const _HeroSummaryCard({
+    required this.language,
+    required this.profile,
+    required this.featuredMemory,
+    required this.totalCount,
+    required this.valuableCount,
+    required this.onSignOut,
+  });
+
+  final AppLanguage language;
+  final LocalUserProfile profile;
+  final TicketMemory? featuredMemory;
   final int totalCount;
   final int valuableCount;
+  final Future<void> Function() onSignOut;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(30),
         gradient: const LinearGradient(
           colors: <Color>[
-            Color(0xFF1C2541),
-            Color(0xFF28143A),
-            Color(0xFF10223F),
+            Color(0xFF181E34),
+            Color(0xFF24152F),
+            Color(0xFF0E2037),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -812,78 +1864,186 @@ class _HeroSummaryCard extends StatelessWidget {
         boxShadow: const <BoxShadow>[
           BoxShadow(
             color: Color(0x44000000),
-            blurRadius: 24,
-            offset: Offset(0, 16),
+            blurRadius: 32,
+            offset: Offset(0, 20),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: <Widget>[
-          Row(
+          Positioned(
+            right: -30,
+            top: -20,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.07),
+              ),
+            ),
+          ),
+          Positioned(
+            left: -36,
+            bottom: -58,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF67E8F9).withValues(alpha: 0.06),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      AppText.vaultTitle(language),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      AppText.vaultSubtitle(language),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.72),
-                      ),
-                    ),
-                  ],
+              _LocalAccountBanner(
+                language: language,
+                profile: profile,
+                onSignOut: onSignOut,
+              ),
+              const SizedBox(height: 22),
+              Text(
+                featuredMemory == null
+                    ? AppText.welcomeToVault(language)
+                    : AppText.featuredArchive(language),
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFD8B4FE),
                 ),
               ),
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  gradient: const LinearGradient(
-                    colors: <Color>[
-                      Color(0xFF67E8F9),
-                      Color(0xFFF0ABFC),
+              const SizedBox(height: 8),
+              Text(
+                featuredMemory?.title ?? AppText.vaultTitle(language),
+                style: const TextStyle(
+                  fontSize: 28,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                featuredMemory == null
+                    ? AppText.curatedMoment(language)
+                    : _featuredMemoryCaption(featuredMemory!),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.7,
+                  color: Colors.white.withValues(alpha: 0.74),
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (featuredMemory != null)
+                ElectronicTicketCard(
+                  memory: featuredMemory!,
+                  language: language,
+                  height: 236,
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 28,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    color: Colors.white.withValues(alpha: 0.05),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: const Color(0xFF67E8F9).withValues(alpha: 0.14),
+                        ),
+                        child: const Icon(
+                          Icons.airplane_ticket_rounded,
+                          color: Color(0xFF67E8F9),
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        AppText.emptyTitle(language),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        AppText.emptySubtitle(language),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.7,
+                          color: Colors.white.withValues(alpha: 0.70),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                child: const Icon(
-                  Icons.airplane_ticket_rounded,
-                  size: 32,
-                  color: Color(0xFF0B1020),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _SummaryMetric(
-                  label: AppText.totalTickets(language),
-                  value: '$totalCount',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryMetric(
-                  label: AppText.withValue(language),
-                  value: '$valuableCount',
-                ),
+              const SizedBox(height: 18),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _SummaryMetric(
+                      label: AppText.totalTickets(language),
+                      value: '$totalCount',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _SummaryMetric(
+                      label: AppText.withValue(language),
+                      value: '$valuableCount',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CollectionSectionHeader extends StatelessWidget {
+  const _CollectionSectionHeader({required this.language});
+
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          AppText.vaultSectionTitle(language),
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          AppText.vaultSectionSubtitle(language),
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.6,
+            color: Colors.white.withValues(alpha: 0.68),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1149,272 +2309,6 @@ class _TicketMemoryCard extends StatelessWidget {
   }
 }
 
-class ElectronicTicketCard extends StatelessWidget {
-  const ElectronicTicketCard({
-    super.key,
-    required this.memory,
-    required this.language,
-    this.height = 220,
-  });
-
-  final TicketMemory memory;
-  final AppLanguage language;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Color> colors = memory.type.colors;
-
-    return SizedBox(
-      height: height,
-      child: Stack(
-        children: <Widget>[
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: LinearGradient(
-                colors: colors,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: colors.first.withValues(alpha: 0.30),
-                  blurRadius: 28,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            right: -22,
-            top: -24,
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.12),
-              ),
-            ),
-          ),
-          Positioned(
-            left: -26,
-            bottom: -34,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.black.withValues(alpha: 0.12),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 10,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Icon(
-                              memory.type.icon,
-                              size: 20,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              memory.type.shortLabel,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                letterSpacing: 2,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(
-                          memory.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            height: 1.08,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          memory.extraInfo.isEmpty
-                              ? memory.venue
-                              : '${memory.extraInfo} · ${memory.venue}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.white.withValues(alpha: 0.86),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _ElectronicTicketMetaRow(memory: memory),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 92,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            memory.type.label(language),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        if (memory.seatInfo.isNotEmpty)
-                          Text(
-                            memory.seatInfo,
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        if (memory.hasValue) ...<Widget>[
-                          const SizedBox(height: 8),
-                          Text(
-                            '${memory.valueCurrency} ${memory.valueAmount}',
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Text(
-                          memory.serialNumber.isEmpty
-                              ? _miniSerial(memory.id)
-                              : memory.serialNumber,
-                          textAlign: TextAlign.right,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white.withValues(alpha: 0.88),
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ElectronicTicketMetaRow extends StatelessWidget {
-  const _ElectronicTicketMetaRow({required this.memory});
-
-  final TicketMemory memory;
-
-  @override
-  Widget build(BuildContext context) {
-    if (memory.type.supportsRoute &&
-        memory.routeFrom.isNotEmpty &&
-        memory.routeTo.isNotEmpty) {
-      return Row(
-        children: <Widget>[
-          Expanded(child: _MetaPill(label: 'FROM', value: memory.routeFrom)),
-          const SizedBox(width: 8),
-          Expanded(child: _MetaPill(label: 'TO', value: memory.routeTo)),
-          const SizedBox(width: 8),
-          Expanded(child: _MetaPill(label: 'DATE', value: memory.date)),
-        ],
-      );
-    }
-
-    return Row(
-      children: <Widget>[
-        Expanded(child: _MetaPill(label: 'PLACE', value: memory.venue)),
-        const SizedBox(width: 8),
-        Expanded(child: _MetaPill(label: 'DATE', value: memory.date)),
-      ],
-    );
-  }
-}
-
-class _MetaPill extends StatelessWidget {
-  const _MetaPill({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.2,
-              color: Colors.white.withValues(alpha: 0.72),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _InfoLine extends StatelessWidget {
   const _InfoLine({
     required this.icon,
@@ -1458,8 +2352,6 @@ class TicketMemoryDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Uint8List imageBytes = base64Decode(memory.imageBase64);
-
     return Scaffold(
       appBar: AppBar(
         title: Text(AppText.detailTitle(language)),
@@ -1474,13 +2366,14 @@ class TicketMemoryDetailPage extends StatelessWidget {
             height: 250,
           ),
           const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Image.memory(
-                imageBytes,
-                fit: BoxFit.cover,
+          _DetailArtworkCard(
+            title: AppText.detailOriginalTicket(language),
+            child: SizedBox(
+              height: 260,
+              child: OriginalTicketArtwork(
+                memory: memory,
+                language: language,
+                showDetails: false,
               ),
             ),
           ),
@@ -1497,6 +2390,10 @@ class TicketMemoryDetailPage extends StatelessWidget {
           _DetailBlock(
             title: AppText.detailType(language),
             content: memory.type.label(language),
+          ),
+          _DetailBlock(
+            title: AppText.detailMaterial(language),
+            content: memory.material.label(language),
           ),
           _DetailBlock(
             title: memory.type.venueLabel(language),
@@ -1536,10 +2433,62 @@ class TicketMemoryDetailPage extends StatelessWidget {
                 ? AppText.detailNoNote(language)
                 : memory.note,
           ),
+          if (memory.hasMemoryFragment)
+            _DetailArtworkCard(
+              title: AppText.detailMemoryFragment(language),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: Image.memory(
+                    base64Decode(memory.memoryFragmentBase64),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          if (memory.hasMemoryFragment) const SizedBox(height: 16),
           _DetailBlock(
             title: AppText.detailArchivedAt(language),
             content: _formatDateTime(memory.createdAt),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailArtworkCard extends StatelessWidget {
+  const _DetailArtworkCard({
+    required this.title,
+    required this.child,
+  });
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        color: Colors.white.withValues(alpha: 0.04),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFFD8B4FE),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 14),
+          child,
         ],
       ),
     );
@@ -1611,11 +2560,17 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
   final TextEditingController _serialController = TextEditingController();
   final TextEditingController _valueAmountController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
+  final LocalTicketRecognizer _recognizer = const LocalTicketRecognizer();
 
-  TicketType _selectedType = TicketType.concert;
+  TicketType _selectedType = TicketType.other;
+  TicketMaterial _selectedMaterial = TicketMaterial.original;
   String _valueCurrency = 'CNY';
   String? _imageBase64;
+  String? _memoryFragmentBase64;
   bool _isSaving = false;
+  bool _isRecognizing = false;
+  String? _recognitionMessage;
+  String? _recognitionPreview;
 
   @override
   void dispose() {
@@ -1633,6 +2588,33 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
   }
 
   Future<void> _pickImage() async {
+    await _pickImageTo(
+      onPicked: (String encoded, Uint8List bytes, String? imagePath) async {
+        _imageBase64 = encoded;
+        await _runAutoRecognition(bytes: bytes, imagePath: imagePath);
+      },
+    );
+  }
+
+  Future<void> _pickMemoryFragment() async {
+    await _pickImageTo(
+      onPicked: (
+        String encoded,
+        Uint8List bytes,
+        String? imagePath,
+      ) async {
+        _memoryFragmentBase64 = encoded;
+      },
+    );
+  }
+
+  Future<void> _pickImageTo({
+    required Future<void> Function(
+      String encoded,
+      Uint8List bytes,
+      String? imagePath,
+    ) onPicked,
+  }) async {
     final XFile? file = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 90,
@@ -1644,8 +2626,79 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
     final Uint8List bytes = await file.readAsBytes();
     if (!mounted) return;
     setState(() {
-      _imageBase64 = base64Encode(bytes);
+      _recognitionMessage = null;
+      _recognitionPreview = null;
     });
+    await onPicked(base64Encode(bytes), bytes, file.path);
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  Future<void> _runAutoRecognition({
+    required Uint8List bytes,
+    required String? imagePath,
+  }) async {
+    setState(() {
+      _isRecognizing = true;
+      _recognitionMessage = AppText.recognitionRunning(widget.language);
+    });
+
+    final RecognizedTicketDraft draft = await _recognizer.recognizeFromImage(
+      bytes: bytes,
+      imagePath: imagePath,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isRecognizing = false;
+      _recognitionPreview = draft.rawText.isEmpty
+          ? null
+          : draft.rawText.split('\n').take(3).join(' / ');
+      switch (draft.status) {
+        case TicketRecognitionStatus.recognized:
+          _applyRecognizedDraft(draft);
+          _recognitionMessage = draft.hasUsefulData
+              ? AppText.recognitionReady(widget.language)
+              : AppText.recognitionWeakResult(widget.language);
+          break;
+        case TicketRecognitionStatus.unsupported:
+          _recognitionMessage = AppText.recognitionUnsupported(widget.language);
+          break;
+        case TicketRecognitionStatus.failed:
+        case TicketRecognitionStatus.empty:
+          _recognitionMessage = AppText.recognitionFailed(widget.language);
+          break;
+      }
+    });
+  }
+
+  void _applyRecognizedDraft(RecognizedTicketDraft draft) {
+    _selectedType = draft.type;
+    if (draft.title.isNotEmpty) {
+      _titleController.text = draft.title;
+    }
+    if (draft.venue.isNotEmpty) {
+      _venueController.text = draft.venue;
+    }
+    if (draft.date.isNotEmpty) {
+      _dateController.text = draft.date;
+    }
+    if (draft.extraInfo.isNotEmpty) {
+      _extraController.text = draft.extraInfo;
+    }
+    if (draft.routeFrom.isNotEmpty) {
+      _routeFromController.text = draft.routeFrom;
+    }
+    if (draft.routeTo.isNotEmpty) {
+      _routeToController.text = draft.routeTo;
+    }
+    if (draft.seatInfo.isNotEmpty) {
+      _seatController.text = draft.seatInfo;
+    }
+    if (draft.serialNumber.isNotEmpty) {
+      _serialController.text = draft.serialNumber;
+    }
   }
 
   Future<void> _pickDate() async {
@@ -1680,6 +2733,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
     final TicketMemory created = TicketMemory(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       type: _selectedType,
+      material: _selectedMaterial,
       title: _titleController.text.trim(),
       venue: _venueController.text.trim(),
       date: _dateController.text.trim(),
@@ -1693,6 +2747,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
       serialNumber: _serialController.text.trim(),
       valueAmount: _valueAmountController.text.trim(),
       valueCurrency: _valueCurrency,
+      memoryFragmentBase64: _memoryFragmentBase64 ?? '',
     );
 
     if (!mounted) return;
@@ -1794,6 +2849,80 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                     }).toList(),
                   ),
                   const SizedBox(height: 22),
+                  Text(
+                    AppText.materialTitle(widget.language),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFD8B4FE),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    AppText.materialSubtitle(widget.language),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: Colors.white.withValues(alpha: 0.66),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: TicketMaterial.values.map((TicketMaterial material) {
+                      final bool isActive = _selectedMaterial == material;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedMaterial = material;
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: isActive
+                                ? const Color(0xFF67E8F9).withValues(alpha: 0.18)
+                                : Colors.white.withValues(alpha: 0.04),
+                            border: Border.all(
+                              color: isActive
+                                  ? const Color(0xFF67E8F9)
+                                  : Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(material.icon, size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                material.label(widget.language),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    AppText.originalTicketTitle(widget.language),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFD8B4FE),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   GestureDetector(
                     onTap: _pickImage,
                     child: Container(
@@ -1840,6 +2969,183 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                               ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      color: Colors.white.withValues(alpha: 0.04),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          AppText.autoRecognitionTitle(widget.language),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFD8B4FE),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          AppText.autoRecognitionHint(widget.language),
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.6,
+                            color: Colors.white.withValues(alpha: 0.66),
+                          ),
+                        ),
+                        if (_recognitionMessage != null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              if (_isRecognizing)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 16,
+                                  color: const Color(0xFF67E8F9)
+                                      .withValues(alpha: 0.90),
+                                ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _recognitionMessage!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (_recognitionPreview != null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          Text(
+                            AppText.recognitionPreviewTitle(widget.language),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.56),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _recognitionPreview!,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.6,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    AppText.memoryFragmentTitle(widget.language),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFD8B4FE),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickMemoryFragment,
+                    child: Container(
+                      height: 176,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                        color: Colors.white.withValues(alpha: 0.04),
+                      ),
+                      child: _memoryFragmentBase64 == null
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.photo_camera_back_outlined,
+                                  size: 32,
+                                  color: Colors.white.withValues(alpha: 0.70),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  AppText.addMemoryFragment(widget.language),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  AppText.memoryFragmentHint(widget.language),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.60),
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            )
+                          : Stack(
+                              fit: StackFit.expand,
+                              children: <Widget>[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(24),
+                                  child: Image.memory(
+                                    base64Decode(_memoryFragmentBase64!),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 12,
+                                  bottom: 12,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.40),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      AppText.replaceMemoryFragment(widget.language),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                     ),
                   ),
@@ -2075,25 +3381,6 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
     );
   }
 
-  InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.04),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      focusedBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(18)),
-        borderSide: BorderSide(color: Color(0xFFE879F9)),
-      ),
-    );
-  }
 }
 
 class _LabeledField extends StatelessWidget {
@@ -2128,9 +3415,18 @@ class _LabeledField extends StatelessWidget {
   }
 }
 
-String _miniSerial(String id) {
-  final String source = id.length > 8 ? id.substring(id.length - 8) : id;
-  return 'NO.$source';
+String _featuredMemoryCaption(TicketMemory memory) {
+  if (memory.type.supportsRoute &&
+      memory.routeFrom.isNotEmpty &&
+      memory.routeTo.isNotEmpty) {
+    return '${memory.date}  ·  ${memory.routeFrom} -> ${memory.routeTo}';
+  }
+
+  if (memory.venue.isNotEmpty) {
+    return '${memory.date}  ·  ${memory.venue}';
+  }
+
+  return memory.date;
 }
 
 String _formatDateTime(String raw) {
@@ -2145,4 +3441,24 @@ String _formatDateTime(String raw) {
   } catch (_) {
     return raw;
   }
+}
+
+InputDecoration _inputDecoration(String hint) {
+  return InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: Colors.white.withValues(alpha: 0.04),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+    ),
+    focusedBorder: const OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(18)),
+      borderSide: BorderSide(color: Color(0xFFE879F9)),
+    ),
+  );
 }
