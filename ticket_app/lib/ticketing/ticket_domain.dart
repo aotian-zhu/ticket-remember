@@ -271,7 +271,8 @@ extension TicketTypeX on TicketType {
     return language == AppLanguage.zh ? '目的地' : 'To';
   }
 
-  bool get supportsRoute => this == TicketType.train || this == TicketType.flight;
+  bool get supportsRoute =>
+      this == TicketType.train || this == TicketType.flight;
 }
 
 TicketType ticketTypeFromKey(String? key) {
@@ -304,6 +305,9 @@ class TicketMemory {
     this.routeTo = '',
     this.seatInfo = '',
     this.serialNumber = '',
+    this.departureTime = '',
+    this.coachNumber = '',
+    this.seatNumber = '',
     this.valueAmount = '',
     this.valueCurrency = 'CNY',
     this.memoryFragmentBase64 = '',
@@ -323,6 +327,9 @@ class TicketMemory {
   final String routeTo;
   final String seatInfo;
   final String serialNumber;
+  final String departureTime;
+  final String coachNumber;
+  final String seatNumber;
   final String valueAmount;
   final String valueCurrency;
   final String memoryFragmentBase64;
@@ -346,6 +353,9 @@ class TicketMemory {
       'routeTo': routeTo,
       'seatInfo': seatInfo,
       'serialNumber': serialNumber,
+      'departureTime': departureTime,
+      'coachNumber': coachNumber,
+      'seatNumber': seatNumber,
       'valueAmount': valueAmount,
       'valueCurrency': valueCurrency,
       'memoryFragmentBase64': memoryFragmentBase64,
@@ -368,6 +378,15 @@ class TicketMemory {
       routeTo: json['routeTo'] as String? ?? '',
       seatInfo: json['seatInfo'] as String? ?? '',
       serialNumber: json['serialNumber'] as String? ?? '',
+      departureTime:
+          json['departureTime'] as String? ??
+          _extractDepartureTime(json['extraInfo'] as String? ?? ''),
+      coachNumber:
+          json['coachNumber'] as String? ??
+          _extractCoachNumber(json['seatInfo'] as String? ?? ''),
+      seatNumber:
+          json['seatNumber'] as String? ??
+          _extractSeatNumber(json['seatInfo'] as String? ?? ''),
       valueAmount: json['valueAmount'] as String? ?? '',
       valueCurrency: json['valueCurrency'] as String? ?? 'CNY',
       memoryFragmentBase64: json['memoryFragmentBase64'] as String? ?? '',
@@ -375,13 +394,31 @@ class TicketMemory {
   }
 }
 
+String _extractDepartureTime(String extraInfo) {
+  final RegExpMatch? match = RegExp(r'(\d{1,2}:\d{2})').firstMatch(extraInfo);
+  return match?.group(1) ?? '';
+}
+
+String _extractCoachNumber(String seatInfo) {
+  final RegExpMatch? match = RegExp(
+    r'(\d{1,2})\s*(?:车|车厢)',
+  ).firstMatch(seatInfo);
+  return match?.group(1) ?? '';
+}
+
+String _extractSeatNumber(String seatInfo) {
+  final RegExpMatch? match = RegExp(
+    r'(?:\d{1,2}\s*(?:车|车厢)\s*)?([A-Za-z]?\d+[A-Za-z]?号?|[A-Za-z]?\d+[A-Za-z]?)',
+  ).firstMatch(seatInfo);
+  return match?.group(1) ?? '';
+}
+
 class TicketMemoryStore {
   static const String storageKey = 'ticket_memories';
 
   static Future<List<TicketMemory>> load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String> rawItems =
-        prefs.getStringList(storageKey) ?? <String>[];
+    final List<String> rawItems = prefs.getStringList(storageKey) ?? <String>[];
     final List<TicketMemory> memories = <TicketMemory>[];
     bool hasInvalidItems = false;
 
@@ -411,9 +448,8 @@ class TicketMemoryStore {
 
   static Future<void> save(List<TicketMemory> memories) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String> rawItems = memories
-        .map((TicketMemory item) => jsonEncode(item.toJson()))
-        .toList();
+    final List<String> rawItems =
+        memories.map((TicketMemory item) => jsonEncode(item.toJson())).toList();
     await prefs.setStringList(storageKey, rawItems);
   }
 }
